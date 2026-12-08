@@ -116,7 +116,7 @@ Never hand-edit between `GENERATED` markers: the next `index` overwrites it. Fix
 git add papers/<filename>.pdf papers/text/<filename>.txt PAPER_SUMMARIES.md PAPER_INDEX.md PAPER_RELATED.md
 ```
 
-In a repo without markers, PAPER_INDEX.md and PAPER_RELATED.md were not regenerated; stage only what changed. Do NOT commit — the user may be adding several papers or want to review first. The repo's pre-commit hook re-runs the check.
+In a worktree that leaves PDFs out (`git config core.sparseCheckout` prints `true`), use `git add --sparse`: plain `git add` exits 1, leaves the PDF unstaged and stages the rest, and the pre-commit hook then refuses the commit (`unstaged_file_refs`). In a repo without markers, PAPER_INDEX.md and PAPER_RELATED.md were not regenerated; stage only what changed. Do NOT commit — the user may be adding several papers or want to review first. The repo's pre-commit hook re-runs the check.
 
 ## Step 8: Report repo-state notices
 

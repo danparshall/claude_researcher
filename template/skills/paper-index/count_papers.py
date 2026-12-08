@@ -17,6 +17,10 @@ Definitions:
   (or ``.md``) extraction.
 - The ``pending_index`` file lists PDFs awaiting summaries; they don't fail
   the check but are surfaced, and stale lines are failures.
+- Inside a git commit (``GIT_INDEX_FILE`` is set, as it is for a pre-commit
+  hook), a ``File:`` ref that HEAD does not already carry, whose PDF is on
+  disk but neither in the index being committed nor git-ignored, is a
+  problem: the commit would carry the entry without its paper.
 
 Config — ``paper_index.toml`` at the repo root; the file and every key are
 optional::
@@ -39,6 +43,7 @@ Doc claims checked:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -372,6 +377,46 @@ def sparse_absent_files(root: Path) -> set[str]:
     return {rec[2:] for rec in proc.stdout.split("\0") if rec.startswith("S ")}
 
 
+def files_outside_the_index(root: Path) -> set[str]:
+    """Root-relative paths on disk that git neither tracks nor ignores.
+
+    While git runs a commit hook, ``GIT_INDEX_FILE`` names the index being
+    committed, so these are the files that commit will not carry. Empty when
+    the root is not in a git repo or git is not installed.
+    """
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "--others", "--exclude-standard", "-z"],
+            capture_output=True,
+            text=True,
+        )
+    except FileNotFoundError:
+        return set()
+    if proc.returncode != 0:
+        return set()
+    return {rec for rec in proc.stdout.split("\0") if rec}
+
+
+def file_refs_in_head(root: Path) -> set[str]:
+    """``File:`` refs of the PAPER_SUMMARIES.md committed at HEAD.
+
+    Empty when there is no HEAD, no such file there, no git repo or no git.
+    """
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "show", "HEAD:./PAPER_SUMMARIES.md"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except FileNotFoundError:
+        return set()
+    if proc.returncode != 0:
+        return set()
+    entries, _ = parse_entries(proc.stdout)
+    return {ref for e in entries for ref in e.pdf_refs}
+
+
 def _present(root: Path, path: Path, sparse: set[str]) -> bool:
     return path.is_file() or path.relative_to(root).as_posix() in sparse
 
@@ -389,12 +434,19 @@ def _resolve(
     return None
 
 
-def audit_repo(root: Path | str) -> Report:
+def audit_repo(root: Path | str, committing: bool = False) -> Report:
+    """``committing``: the audit runs inside a git commit, so a PDF the commit
+    newly references but would leave behind is a problem. Outside a commit it
+    is not: a paper is written, checked, and only then staged. A reference
+    already in HEAD is left alone, so a repo that keeps some papers out of git
+    without ignoring them can still commit."""
     root = Path(root)
     cfg = load_config(root)
     md_text = (root / "PAPER_SUMMARIES.md").read_text(encoding="utf-8")
     entries, sections = parse_entries(md_text)
     sparse = sparse_absent_files(root)
+    left_out = files_outside_the_index(root) if committing else set()
+    old_refs = file_refs_in_head(root) if left_out else set()
 
     papers_dir = root / "papers"
     all_pdfs = {p.relative_to(root).as_posix(): p for p in papers_dir.rglob("*.pdf")}
@@ -405,6 +457,7 @@ def audit_repo(root: Path | str) -> Report:
     )
 
     broken_file_refs: list[str] = []
+    unstaged_file_refs: list[str] = []
     broken_text_refs: list[str] = []
     resolved_refs: Counter[str] = Counter()  # root-relative path -> ref count
     ref_by_entry: dict[str, list[str]] = {}
@@ -420,6 +473,12 @@ def audit_repo(root: Path | str) -> Report:
                 resolved_refs[rel] += 1
                 ref_by_entry.setdefault(rel, []).append(e.slug)
                 has_pdf = True
+                if rel in left_out and ref not in old_refs:
+                    unstaged_file_refs.append(
+                        f"{e.slug}: {rel} is on disk but not in this commit — "
+                        f"git add it (git add --sparse in a sparse worktree), "
+                        f"or list it in .gitignore if the repo keeps it out of git"
+                    )
         has_text = False
         for ref in e.text_refs:
             if _resolve(root, ref, cfg.extra_pdf_dirs, sparse) is None:
@@ -494,6 +553,7 @@ def audit_repo(root: Path | str) -> Report:
             f"{e.slug} (line {e.line})" for e in entries if e.section == ""
         ],
         "broken_file_refs": broken_file_refs,
+        "unstaged_file_refs": unstaged_file_refs,
         "broken_text_refs": broken_text_refs,
         "unreferenced_pdfs": unreferenced_pdfs,
         "duplicate_file_refs": duplicate_file_refs,
@@ -692,7 +752,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        report = audit_repo(args.root)
+        report = audit_repo(args.root, committing="GIT_INDEX_FILE" in os.environ)
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

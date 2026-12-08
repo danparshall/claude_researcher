@@ -33,6 +33,8 @@ The python form is the only form — there is no Makefile (dropped 2026-09-17; `
 
 A file counts as present if it is on disk or a sparse checkout left it out (git's skip-worktree bit), so a worktree made with `git sparse-checkout set --no-cone '/*' '!*.pdf'` gives the same counts as a full checkout. A tracked file deleted by hand is still missing. In such a worktree a new PDF needs `git add --sparse`.
 
+Inside a commit (the pre-commit hook; git sets `GIT_INDEX_FILE`), `check` also fails with `unstaged_file_refs` when a `File:` ref that HEAD does not already have points at a PDF that is on disk but not in the commit: stage it, or list it in `.gitignore` if the repo keeps its PDFs out of git. Run by hand, `check` does not apply this, because a paper is checked before it is staged.
+
 ## Tool locator
 
 The hook finds the tool in this order: `$PAPER_INDEX_DIR`, then `/home/claude/.claude_researcher_template/template/skills/paper-index` (web clone), then `$HOME/.claude/skills/paper-index` (Claude Code). The hook skips with a message when none exists — a collaborator without the skill can still commit.

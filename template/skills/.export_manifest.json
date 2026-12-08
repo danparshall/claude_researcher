@@ -2,7 +2,7 @@
   "nori_version": "1.0.30",
   "skills": {
     "add-paper": {
-      "SKILL.md": "6251df1a9078ead8165e97a27dc9278c325f01f4729ce9bd30843c4003415d55"
+      "SKILL.md": "224c39db4be4e1f00f23c8a51c6015984063b59ff18e14227d3cd6e0242900fb"
     },
     "add-to-reading-list": {
       "SKILL.md": "63e52c9a5f116c85eae8bd3d3dab2fa1ce071b30838fcf6fe98151884afb9cde"
@@ -48,8 +48,8 @@
       "templates/status_seed.md.tmpl": "0cd5e73f09f55b605aaba77a81faca19713b343d449b143f43f9c04647ad9df1"
     },
     "paper-index": {
-      "SKILL.md": "1d7082d6cd42cc9dca53c41085f9e1909fcffb0ac3574f0bdbd45ea196bc436a",
-      "count_papers.py": "1e6325228481d8c955eb7f93cbd3341d73a7754d24858c2fc63d4123842d2a99",
+      "SKILL.md": "67caf1869383610a7e46c6826c457fdebc10cc11ceaf6f22b0ae80834793a13c",
+      "count_papers.py": "cdaee019243144da5bcaf5507ce639f90e3b0e9c5a1b592f33dcae0241b5f0ce",
       "fanout_apply.py": "cb6a7cb1f9959335eaa639e3e6037caac75fe5241cf74024de3724dbc84c95b5",
       "fanout_make_prompts.py": "0bda4433a834e6d1b56b6549daf5c1e4c5e9a192521fb9f366fbc95bd1ce9796",
       "fanout_verify.py": "5ef98d2ef67867cf93ecd16b0adf85af1c16e8802b349047dbb8fb130d345a8c",
@@ -90,5 +90,5 @@
       "SKILL.md": "6287e7acee9d184f466b40232829b98d2abdde75e79b42e83e2f8d4d111034c5"
     }
   },
-  "source_sha": "4f1a5e6394370dd39a3a011a52b4700f1064d494"
+  "source_sha": "3be5b520e45ad4f4b538fa1b90f3c9d04c6614c0"
 }
