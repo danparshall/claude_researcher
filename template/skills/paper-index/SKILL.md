@@ -29,11 +29,23 @@ python3 {{skills_dir}}/paper-index/paper_index.py counts .             # counts 
 
 The python form is the only form — there is no Makefile (dropped 2026-09-17; `make` is absent on the web sandbox anyway). Stdlib only, Python 3.9+ — whatever `python3` is on PATH.
 
-`check` runs two checks and exits with the first non-zero: the generated files must equal a fresh render (strict: every entry has Focus + One-liner and a derivable Paper label, no `Related` slug dangles, no One-liner over 60 words), then the counts must reconcile (every File/Text ref resolves, no unreferenced PDF under `papers/`, every top-level `papers/*.pdf` has a `papers/text/` extraction, the header claims match).
+`check` runs two checks and exits with the first non-zero: the generated files must equal a fresh render (strict: every entry has Focus + One-liner and a derivable Paper label, no `Related` slug dangles, no One-liner over 60 words), then the counts must reconcile (every File/Text ref resolves, no unreferenced PDF under `papers/`, every top-level `papers/*.pdf` has a `papers/text/` extraction, no file under `papers/text/` contains a NUL byte, the header claims match).
 
 A file counts as present if it is on disk or a sparse checkout left it out (git's skip-worktree bit), so a worktree made with `git sparse-checkout set --no-cone '/*' '!*.pdf'` gives the same counts as a full checkout. A tracked file deleted by hand is still missing. In such a worktree a new PDF needs `git add --sparse`.
 
 Inside a commit (the pre-commit hook; git sets `GIT_INDEX_FILE`), `check` also fails with `unstaged_file_refs` when a `File:` ref that HEAD does not already have points at a PDF that is on disk but not in the commit: stage it, or list it in `.gitignore` if the repo keeps its PDFs out of git. Run by hand, `check` does not apply this, because a paper is checked before it is staged.
+
+## Repairing extracted text
+
+pdftotext sometimes copies a font's raw character codes instead of Unicode. A NUL among them makes `grep` treat the file as binary and print nothing, so the extraction is silently unsearchable; `check` reports it as `text_files_with_nul`. What the bytes mean depends on the font, so look first, then pick a mode:
+
+```
+python3 {{skills_dir}}/paper-index/repair_text.py survey papers/text/<file>.txt
+python3 {{skills_dir}}/paper-index/repair_text.py fix --mode <mode> papers/text/<file>.txt          # dry run
+python3 {{skills_dir}}/paper-index/repair_text.py fix --mode <mode> --apply papers/text/<file>.txt
+```
+
+Modes: `cmex` (big math brackets, balanced 0x00/0x01-style pairs inside equations), `minus` (0x00 is a minus sign: `1\x00a`), `t1` (ligatures — `de\x1cned` — and dashes, plus brackets), `glyph29` (chart labels as `\x00<code>` runs that read as text after adding 29). Bytes a mode leaves become U+FFFD. A font outside these modes needs a hand-written map; the survey's contexts are the evidence for it.
 
 ## Tool locator
 

@@ -41,11 +41,7 @@ URL: `curl -fL -o papers/<filename>.pdf "<url>"` (`-f` makes a 403/404 fail inst
 
 ## Step 3: Extract text
 
-```bash
-pdftotext papers/<filename>.pdf papers/text/<filename>.txt
-```
-
-Without pdftotext: `python3 -m pymupdf convert -output papers/text/<filename>.txt papers/<filename>.pdf`. If neither works, read the PDF directly and write the text yourself. Check the first ~20 lines aren't garbled.
+Run `pdftotext papers/<filename>.pdf papers/text/<filename>.txt`. Without pdftotext: `python3 -m pymupdf convert -output papers/text/<filename>.txt papers/<filename>.pdf`. If neither works, read the PDF directly and write the text yourself. Check the first ~20 lines aren't garbled. **Report a missing or failing tool. Don't just route around it.** If `pdftotext` or `pymupdf` gives `command not found`, `No module named`, or a crash, the environment has changed (for example, a package manager is mid-upgrade). The paper isn't unusual. Use the fallback to finish the extraction, but name the failed command and its error in your final report. A silent workaround hides a broken toolchain from the user, and the next agent hits the same thing.
 
 <system-reminder>Always extract, even when the current task doesn't need the text — `check` fails on a PDF with no extraction, and future sessions can't search the paper without it.</system-reminder>
 
@@ -88,6 +84,7 @@ Copy this template — not a neighbouring entry. Neighbours may predate the cont
 ```
 
 - The Title parenthetical is what the tool turns into the index's Paper cell. If it can't take the `(<Authors>, <Year> — <Org>)` shape, add `- **Index label:** Surname (Org) (Year)` after the One-liner — only then.
+- `Source` is the URL the file was obtained from — always try to record one, so a reader can cite and re-fetch it. When the user supplies the file (download, email, local path), search for where it is published and fill in that URL; if you can, download it and confirm it is the same file (`shasum`), and say so in the bullet. Write "URL not found" only after searching — never just "supplied by <user>".
 - `Related` names only slugs that exist in this file; omit the bullet if there are none.
 - Write the One-liner last, from the entry, per the `condense-summary` skill. Empirical papers need at least one number in Key findings. A source with no results of its own (position paper, essay, FAQ) uses `**Key claims:**` instead, which needs no number — don't invent one.
 - `Summarized:` is the model that wrote the summary (a subagent's own model when it writes) and the date. Re-summarizing replaces it.

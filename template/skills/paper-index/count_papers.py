@@ -544,6 +544,13 @@ def audit_repo(root: Path | str, committing: bool = False) -> Report:
         and not _present(root, text_dir / f"{p.stem}.txt", sparse)
         and not _present(root, text_dir / f"{p.stem}.md", sparse)
     )
+    # A NUL makes grep treat the file as binary and print nothing.
+    text_files_with_nul = sorted(
+        f"{p.relative_to(text_dir)}: {n} NUL bytes — find what they encode with "
+        f"`repair_text.py survey`, then `repair_text.py fix --mode <mode> --apply`"
+        for p in (sorted(text_dir.rglob("*")) if text_dir.is_dir() else [])
+        if p.is_file() and (n := p.read_bytes().count(b"\x00"))
+    )
 
     problems = {
         "unclassified_entries": [
@@ -558,6 +565,7 @@ def audit_repo(root: Path | str, committing: bool = False) -> Report:
         "unreferenced_pdfs": unreferenced_pdfs,
         "duplicate_file_refs": duplicate_file_refs,
         "pdfs_missing_text": pdfs_missing_text,
+        "text_files_with_nul": text_files_with_nul,
         "pending_index_issues": pending_index_issues,
         "doc_claim_mismatches": _check_doc_claims(
             root, md_text, counts, entries, sections
