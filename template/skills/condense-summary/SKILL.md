@@ -32,7 +32,7 @@ python3 {{skills_dir}}/condense-summary/condense_check.py REPO_ROOT KEY
 
 ## Step 2: Decide whether the entry can be condensed from
 
-The entry is not ready if any of these hold: the Summary is under 50 words; an empirical paper's Key findings carry no number; there is no Relevance paragraph; the existing index row makes a claim the entry does not. When it is not ready, open the source — `papers/text/FILE.txt` (or the PDF, or the `.md` capture) — and add what is missing to the entry: the thesis, the one or two numbers that carry it (metric, dataset, baseline), and why it matters for this collection. This is the QA step. Reference-only entries with no local source: condense from what the entry has and say so in the commit message.
+The entry is not ready if any of these hold: the Summary is under 50 words; an empirical paper's Key findings carry no number; there is no Relevance paragraph; the existing index row makes a claim the entry does not. When it is not ready, open the source — `papers/text/FILE.txt` (or the PDF, which `paper_index.py locate <slug> .` finds, or the `.md` capture) — and add what is missing to the entry: the thesis, the one or two numbers that carry it (metric, dataset, baseline), and why it matters for this collection. This is the QA step. Reference-only entries with no local source: condense from what the entry has and say so in the commit message.
 
 <bad-example>
 Row says "N=57 novices were 4.16× more accurate"; entry says only "novices did better with LLM help". Agent writes the one-liner from the row.

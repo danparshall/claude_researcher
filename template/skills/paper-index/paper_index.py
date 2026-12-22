@@ -12,6 +12,10 @@ Usage::
     python3 paper_index.py check [--no-strict] [<root>]  exit 1 if anything is stale or inconsistent
     python3 paper_index.py counts [<root>]               print counts and problems
     python3 paper_index.py --print-hook                  the .githooks/pre-commit a repo should carry
+    python3 paper_index.py to-library [--apply] [--match GLOB] [--limit N] [<root>]
+                                                         move tracked PDFs to the library folder
+    python3 paper_index.py library-verify [<root>]       re-hash the library PDFs on the manifest
+    python3 paper_index.py locate <slug-or-file> [<root>]  print where a paper's PDF is here
 
 ``check`` runs the index check (strict unless ``--no-strict``: every entry
 needs Focus + One-liner and a derivable Paper label) and then the count
@@ -33,6 +37,7 @@ if str(HERE) not in sys.path:  # installed copies are symlinks; find the sibling
 
 import count_papers  # noqa: E402
 import gen_index  # noqa: E402
+import paper_library  # noqa: E402
 
 HOOK = """\
 #!/bin/sh
@@ -41,7 +46,7 @@ HOOK = """\
 #   python3 $PAPER_INDEX_DIR/paper_index.py index .
 # and re-stage. Locator: $PAPER_INDEX_DIR, the web template clone, then ~/.claude/skills.
 case "$(git diff --cached --name-only)" in
-  *PAPER_SUMMARIES.md*|*PAPER_INDEX.md*|*PAPER_RELATED.md*|*.pdf*|*paper_index.toml*) ;;
+  *PAPER_SUMMARIES.md*|*PAPER_INDEX.md*|*PAPER_RELATED.md*|*.pdf*|*paper_index.toml*|*library_manifest.jsonl*) ;;
   *) exit 0 ;;
 esac
 DIR="${PAPER_INDEX_DIR:-}"
@@ -72,7 +77,13 @@ def cmd_counts(root: str) -> int:
     return count_papers.main([root])
 
 
-TRIGGER_FILES = {"PAPER_SUMMARIES.md", "PAPER_INDEX.md", "PAPER_RELATED.md", count_papers.CONFIG_FILE}
+TRIGGER_FILES = {
+    "PAPER_SUMMARIES.md",
+    "PAPER_INDEX.md",
+    "PAPER_RELATED.md",
+    count_papers.CONFIG_FILE,
+    count_papers.MANIFEST_FILE,
+}
 
 
 def cmd_hook_filter(root: str) -> int:
@@ -93,6 +104,13 @@ def cmd_hook_filter(root: str) -> int:
     return 0
 
 
+def _count(value: str) -> int:
+    n = int(value)
+    if n < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return n
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="paper_index.py", description=__doc__.splitlines()[0]
@@ -111,11 +129,31 @@ def main(argv: list[str] | None = None) -> int:
         "hook-filter", help="pre-commit: read staged paths (NUL-separated) on stdin, print check or skip"
     )
     p.add_argument("root", nargs="?", default=".")
+    p = sub.add_parser(
+        "to-library", help="move tracked PDFs to the library folder (a dry run unless --apply)"
+    )
+    p.add_argument("--apply", action="store_true", help="do the move; without it, only print the plan")
+    p.add_argument("--match", metavar="GLOB", help="only repo paths matching this pattern")
+    p.add_argument("--limit", type=_count, metavar="N", help="move at most N PDFs")
+    p.add_argument("root", nargs="?", default=".")
+    p = sub.add_parser(
+        "library-verify", help="re-hash every library PDF on the manifest; exit 1 on a mismatch"
+    )
+    p.add_argument("root", nargs="?", default=".")
+    p = sub.add_parser("locate", help="print where a paper's PDF is on this machine")
+    p.add_argument("name", help="an entry slug, a PDF filename, or the PDF's path")
+    p.add_argument("root", nargs="?", default=".")
 
     args = ap.parse_args(argv)
     if args.print_hook:
         sys.stdout.write(HOOK)
         return 0
+    if args.command == "to-library":
+        return paper_library.to_library(args.root, args.apply, args.match, args.limit)
+    if args.command == "library-verify":
+        return paper_library.library_verify(args.root)
+    if args.command == "locate":
+        return paper_library.locate(args.root, args.name)
     if args.command == "index":
         return cmd_index(args.root)
     if args.command == "check":

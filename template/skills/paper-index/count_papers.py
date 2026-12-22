@@ -22,6 +22,17 @@ Definitions:
   disk but neither in the index being committed nor git-ignored, is a
   problem: the commit would carry the entry without its paper.
 
+- A repo may keep PDFs in a shared library folder instead of in git. It then
+  tracks ``papers/library_manifest.jsonl``, one JSON object per moved PDF
+  (``path`` as it was in the repo, ``sha256``, ``bytes``), and names its
+  library folders in ``library_roots``. A manifest path counts as present,
+  like a path a sparse checkout left out. The library is a second ``papers/``:
+  ``papers/robotics/X.pdf`` lives at ``<library>/robotics/X.pdf``, and a path
+  outside ``papers/`` keeps its whole relative path. Where a library folder
+  exists on this machine, every manifest row must have its file there at the
+  recorded size; where none exists (a web sandbox), the manifest is taken on
+  its word and the check says so.
+
 Config — ``paper_index.toml`` at the repo root; the file and every key are
 optional::
 
@@ -29,6 +40,7 @@ optional::
     extra_pdf_dirs = ["blogs", "gladstone"]     # default []
     exempt_dirs = ["papers/org_docs"]           # default []
     pending_index = "papers/pending_index.txt"  # default as shown
+    library_roots = ["~/data/paper-library/pdfs"]  # default []; ~ is expanded
 
 Parsed with ``tomllib`` on Python 3.11+; older interpreters (a stock macOS
 ``python3`` is 3.9) get a parser for exactly that subset — one table, string
@@ -43,6 +55,7 @@ Doc claims checked:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -58,7 +71,8 @@ except ImportError:  # Python < 3.11
 
 CONFIG_FILE = "paper_index.toml"
 DEFAULT_PENDING_INDEX = "papers/pending_index.txt"
-CONFIG_KEYS = ("extra_pdf_dirs", "exempt_dirs", "pending_index")
+CONFIG_KEYS = ("extra_pdf_dirs", "exempt_dirs", "pending_index", "library_roots")
+MANIFEST_FILE = "papers/library_manifest.jsonl"
 
 # Value is either backticked (trailing annotations allowed: "`X.pdf` (10 pp)")
 # or a bare single token; prose values like "Not available locally (...)" fall
@@ -159,6 +173,7 @@ class Config:
     extra_pdf_dirs: list[str] = field(default_factory=list)
     exempt_dirs: list[str] = field(default_factory=list)
     pending_index: str = DEFAULT_PENDING_INDEX
+    library_roots: list[str] = field(default_factory=list)
 
 
 class ConfigError(ValueError):
@@ -245,7 +260,7 @@ def load_config(root: Path) -> Config:
             f"{CONFIG_FILE}: unknown key(s) under [paths]: {', '.join(unknown)} "
             f"(known: {', '.join(CONFIG_KEYS)})"
         )
-    for key in ("extra_pdf_dirs", "exempt_dirs"):
+    for key in ("extra_pdf_dirs", "exempt_dirs", "library_roots"):
         val = paths.get(key, [])
         if not isinstance(val, list) or not all(isinstance(d, str) for d in val):
             raise ConfigError(f"{CONFIG_FILE}: {key} must be a list of strings")
@@ -256,6 +271,7 @@ def load_config(root: Path) -> Config:
         extra_pdf_dirs=list(paths.get("extra_pdf_dirs", [])),
         exempt_dirs=list(paths.get("exempt_dirs", [])),
         pending_index=pending,
+        library_roots=list(paths.get("library_roots", [])),
     )
 
 
@@ -417,19 +433,102 @@ def file_refs_in_head(root: Path) -> set[str]:
     return {ref for e in entries for ref in e.pdf_refs}
 
 
-def _present(root: Path, path: Path, sparse: set[str]) -> bool:
-    return path.is_file() or path.relative_to(root).as_posix() in sparse
+def read_manifest(root: Path) -> tuple[dict[str, dict], list[str]]:
+    """Rows of the library manifest keyed by repo-relative path, and what is
+    wrong with the file. No file means no rows."""
+    rows: dict[str, dict] = {}
+    issues: list[str] = []
+    path = root / MANIFEST_FILE
+    if not path.is_file():
+        return rows, issues
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+            ok = (
+                isinstance(row["path"], str)
+                and isinstance(row["sha256"], str)
+                and isinstance(row["bytes"], int)
+            )
+        except (ValueError, KeyError, TypeError):
+            ok = False
+        if not ok:
+            issues.append(
+                f"{MANIFEST_FILE} line {lineno}: not a JSON object with path, sha256 and bytes"
+            )
+        elif row["path"] in rows:
+            issues.append(f"{MANIFEST_FILE} line {lineno}: {row['path']} is listed more than once")
+        else:
+            rows[row["path"]] = row
+    return rows, issues
+
+
+def library_relpath(repo_path: str) -> str:
+    """Where a repo path sits under a library folder. The library is a second
+    ``papers/``; a path outside ``papers/`` keeps its whole relative path."""
+    return repo_path.removeprefix("papers/")
+
+
+def library_dirs(cfg: Config) -> list[Path]:
+    return [Path(os.path.expanduser(r)) for r in cfg.library_roots]
+
+
+def _audit_library(
+    root: Path, cfg: Config, manifest: dict[str, dict], sparse: set[str]
+) -> tuple[list[str], list[str], list[str]]:
+    """(manifest issues, library files missing, notice) for a repo's moved PDFs."""
+    issues = [
+        f"{rel} is in {MANIFEST_FILE} and still in the repo — remove the repo copy "
+        f"(`git rm`) or the manifest row"
+        for rel in sorted(manifest)
+        if (root / rel).is_file() or rel in sparse
+    ]
+    missing: list[str] = []
+    notice: list[str] = []
+    if not manifest:
+        return issues, missing, notice
+    dirs = library_dirs(cfg)
+    here = [d for d in dirs if d.is_dir()]
+    if not dirs:
+        issues.append(
+            f"{MANIFEST_FILE} lists {len(manifest)} PDF(s) but {CONFIG_FILE} sets no library_roots"
+        )
+    elif not here:
+        n = len(manifest)
+        notice.append(
+            f"{n} PDF{'' if n == 1 else 's'} taken on the manifest's word: no library "
+            f"folder on this machine ({', '.join(cfg.library_roots)})"
+        )
+    else:
+        where = ", ".join(str(d) for d in here)
+        for rel, row in sorted(manifest.items()):
+            copies = [d / library_relpath(rel) for d in here]
+            sizes = [c.stat().st_size for c in copies if c.is_file()]
+            if not sizes:
+                missing.append(f"{rel}: no {library_relpath(rel)} under {where}")
+            elif row["bytes"] not in sizes:
+                missing.append(
+                    f"{rel}: the library copy is {sizes[0]} bytes, the manifest says {row['bytes']}"
+                )
+    return issues, missing, notice
+
+
+def _present(root: Path, path: Path, elsewhere: set[str]) -> bool:
+    """``elsewhere``: root-relative paths recorded as living off disk — left
+    out by a sparse checkout, or moved to the library."""
+    return path.is_file() or path.relative_to(root).as_posix() in elsewhere
 
 
 def _resolve(
-    root: Path, ref: str, extra_dirs: list[str] = (), sparse: set[str] = frozenset()
+    root: Path, ref: str, extra_dirs: list[str] = (), elsewhere: set[str] = frozenset()
 ) -> Path | None:
     """Resolve a File/Text bullet value: papers/, each extra dir, the root."""
     candidates = [root / "papers" / ref]
     candidates += [root / d / ref for d in extra_dirs]
     candidates.append(root / ref)
     for candidate in candidates:
-        if _present(root, candidate, sparse):
+        if _present(root, candidate, elsewhere):
             return candidate
     return None
 
@@ -445,6 +544,11 @@ def audit_repo(root: Path | str, committing: bool = False) -> Report:
     md_text = (root / "PAPER_SUMMARIES.md").read_text(encoding="utf-8")
     entries, sections = parse_entries(md_text)
     sparse = sparse_absent_files(root)
+    manifest, manifest_issues = read_manifest(root)
+    library_issues, library_files_missing, library_notice = _audit_library(
+        root, cfg, manifest, sparse
+    )
+    elsewhere = sparse | set(manifest)
     left_out = files_outside_the_index(root) if committing else set()
     old_refs = file_refs_in_head(root) if left_out else set()
 
@@ -452,7 +556,7 @@ def audit_repo(root: Path | str, committing: bool = False) -> Report:
     all_pdfs = {p.relative_to(root).as_posix(): p for p in papers_dir.rglob("*.pdf")}
     all_pdfs.update(
         (rel, root / rel)
-        for rel in sparse
+        for rel in elsewhere
         if rel.startswith("papers/") and rel.endswith(".pdf")
     )
 
@@ -465,7 +569,7 @@ def audit_repo(root: Path | str, committing: bool = False) -> Report:
     for e in entries:
         has_pdf = False
         for ref in e.pdf_refs:
-            p = _resolve(root, ref, cfg.extra_pdf_dirs, sparse)
+            p = _resolve(root, ref, cfg.extra_pdf_dirs, elsewhere)
             if p is None:
                 broken_file_refs.append(f"{e.slug}: {ref}")
             else:
@@ -481,7 +585,7 @@ def audit_repo(root: Path | str, committing: bool = False) -> Report:
                     )
         has_text = False
         for ref in e.text_refs:
-            if _resolve(root, ref, cfg.extra_pdf_dirs, sparse) is None:
+            if _resolve(root, ref, cfg.extra_pdf_dirs, elsewhere) is None:
                 broken_text_refs.append(f"{e.slug}: {ref}")
             else:
                 has_text = True
@@ -541,8 +645,8 @@ def audit_repo(root: Path | str, committing: bool = False) -> Report:
         p.name
         for rel, p in all_pdfs.items()
         if rel.count("/") == 1
-        and not _present(root, text_dir / f"{p.stem}.txt", sparse)
-        and not _present(root, text_dir / f"{p.stem}.md", sparse)
+        and not _present(root, text_dir / f"{p.stem}.txt", elsewhere)
+        and not _present(root, text_dir / f"{p.stem}.md", elsewhere)
     )
     # A NUL makes grep treat the file as binary and print nothing.
     text_files_with_nul = sorted(
@@ -567,11 +671,13 @@ def audit_repo(root: Path | str, committing: bool = False) -> Report:
         "pdfs_missing_text": pdfs_missing_text,
         "text_files_with_nul": text_files_with_nul,
         "pending_index_issues": pending_index_issues,
+        "library_manifest_issues": manifest_issues + library_issues,
+        "library_files_missing": library_files_missing,
         "doc_claim_mismatches": _check_doc_claims(
             root, md_text, counts, entries, sections
         ),
     }
-    info = {"pending_pdfs": pending_pdfs}
+    info = {"pending_pdfs": pending_pdfs, "library_not_on_this_machine": library_notice}
     return Report(
         counts=counts, problems=problems, info=info, entries=entries, sections=sections
     )

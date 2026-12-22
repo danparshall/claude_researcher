@@ -56,7 +56,7 @@ One entry takes 2–5 minutes to verify properly. Reference-only entries (no loc
 
 ## Step 2: Verify each entry against the source
 
-Read `papers/text/<file>.txt` (or the PDF if there is no extraction) and check:
+Read `papers/text/<file>.txt` (or the PDF if there is no extraction; `paper_index.py locate <slug> .` prints where it is) and check:
 
 Factual accuracy:
 - Do cited numbers match the paper? (percentages, counts, ratios)
