@@ -38,16 +38,16 @@ Pull three fields from what the user just said (and the surrounding conversation
 
 ## Step 2: If it's a paper we don't already have, defer to add-paper
 
-Check whether the item is already in the papers collection:
+Check whether the item is already in the papers collection (`papers/text/` has the same filenames, and is there even when the PDFs are not in the repo):
 
 ```bash
-ls papers/ 2>/dev/null | grep -i "<author-or-keyword>"
+ls papers/ papers/text/ 2>/dev/null | grep -i "<author-or-keyword>"
 ```
 
-**Defer to the `add-paper` skill** when the item is a paper (arxiv link, journal URL, DOI, direct PDF, or a URL the user has said they'll Print-to-PDF) AND it is not already in `papers/`. That skill obtains the PDF, extracts text, and writes the `PAPER_SUMMARIES.md` entry (the index row is generated from it). Return here with the resulting filename to reference in Step 3.
+**Defer to the `add-paper` skill** when the item is a paper (arxiv link, journal URL, DOI, direct PDF, or a URL the user has said they'll Print-to-PDF) AND it is not already in the collection. That skill obtains the PDF, extracts text, and writes the `PAPER_SUMMARIES.md` entry (the index row is generated from it). Return here with the resulting filename to reference in Step 3.
 
 **Skip this step** when:
-- The item is already in `papers/` (use the existing filename in Step 3).
+- The item is already in the collection (use the existing filename in Step 3).
 - The item is a blog post, article, or other non-paper URL — those live as URL-only reading-list entries unless the user asks to keep the item in the collection (then `add-paper`, which handles non-PDF sources).
 - The item is a citation with no URL and no PDF — captured as a reference-only entry.
 
