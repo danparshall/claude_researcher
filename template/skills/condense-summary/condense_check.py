@@ -18,7 +18,8 @@ tried; multiple hits are an error, so tighten the key. ``--strict`` takes
 exact matches only.
 
 Exit 0 on a report, 1 when the key resolves to no entry (or to several), and
-under ``--strict`` also 1 when the entry has any problem.
+under ``--strict`` also 1 when the entry has any problem. A text-only entry draws
+a ``--strict`` warning on stderr, which does not change the exit code.
 """
 
 from __future__ import annotations
@@ -42,11 +43,36 @@ FOCUS_RE = re.compile(r"^- \*\*Focus:\*\*\s*(.+?)\s*$")
 ONE_LINER_RE = re.compile(r"^- \*\*One-liner:\*\*\s*(.+?)\s*$")
 INDEX_LABEL_RE = re.compile(r"^- \*\*Index label:\*\*\s*(.+?)\s*$")
 # Template bullets no tool reads the value of, but which every entry must fill in.
-REQUIRED_META = ("Authors", "Date", "Source")
+REQUIRED_META = ("Authors", "Date", "Source", "Summarized")
 REQUIRED_META_RE = re.compile(r"^- \*\*(" + "|".join(REQUIRED_META) + r"):\*\*\s*\S")
 # A metadata bullet without the bold: the tools read the field as missing.
 PLAIN_META_RE = re.compile(
     r"^- (Title|Authors|Date|Files?|Source|Focus|One-liner|Related|Summarized|Index label|Text extraction):"
+)
+
+
+def _label(names: str) -> str:
+    """Regex for a metadata label, bold (colon inside or outside) or plain."""
+    return rf"(?:\*\*(?:{names}):?\*\*|(?:{names}):)"
+
+
+# Counted anywhere in the entry, so bold only: a finding may start "- Summarized: …".
+SUMMARIZED_RE = re.compile(r"^- \*\*Summarized:?\*\*")
+# Labels that stand in for a contract label, mapped to the one the contract uses.
+LABEL_VARIANTS = {"author": "Authors", "text": "Text extraction"}
+LABEL_VARIANT_RE = re.compile(rf"^- (?={_label('Author|Text')})\**(\w+)", re.IGNORECASE)
+FILE_STATUS_RE = re.compile(rf"^- {_label('File status')}", re.IGNORECASE)
+# The file types count_papers.py classifies; anything else ("none", a URL) is no saved source.
+SOURCE_SUFFIXES = (".pdf", ".txt", ".md")
+# The second label must follow punctuation, so "(full text: 21 pages)" is a comment.
+SHARED_BULLET_RE = re.compile(
+    rf"^- (?:{_label('Files?')}.*[^\w\s]\s*{_label('Text(?: extraction)?')}"
+    rf"|{_label('Text(?: extraction)?')}.*[^\w\s]\s*{_label('Files?')})",
+    re.IGNORECASE,
+)
+# A File / Text bullet, or a Files sub-bullet, whose path lacks the papers/ prefix.
+SHORT_TEXT_PATH_RE = re.compile(
+    rf"^(?:- {_label('Files?|Text(?: extraction)?')}:?|\s+-)\s*`?(text/[^\s`]+)"
 )
 # The canonical name is ``Related``; the others are the legacy spellings the
 # skill renames on contact. Order matters only for the reported field name.
@@ -91,6 +117,7 @@ class Entry:
     section: str = ""
     title: str = ""
     files: list[str] = field(default_factory=list)
+    file_bullet_paths: list[str] = field(default_factory=list)  # the part of ``files`` under File / Files
     focus: str | None = None
     one_liner: str | None = None
     index_label: str | None = None
@@ -103,6 +130,8 @@ class Entry:
     has_key_findings: bool = False
     plain_labels: list[str] = field(default_factory=list)
     required_meta: set[str] = field(default_factory=set)
+    meta_lines: list[str] = field(default_factory=list)
+    summarized_count: int = 0
     has_relevance: bool = False
     end_line: int = 0
 
@@ -184,10 +213,15 @@ def parse_entries(md_text: str) -> list[Entry]:
 
         if REFERENCE_ONLY_RE.search(line):
             current.reference_only = True
+        if SUMMARIZED_RE.match(line):
+            current.summarized_count += 1
+        if para is None and not LABELLED_PARA_RE.match(line):
+            current.meta_lines.append(line)
 
         if in_files_list:
             if m := SUB_BULLET_RE.match(line):
                 current.files.append((m.group(1) or m.group(2)).strip())
+                current.file_bullet_paths.append(current.files[-1])
                 continue
             in_files_list = False
 
@@ -206,6 +240,7 @@ def parse_entries(md_text: str) -> list[Entry]:
             in_files_list = True
         elif m := FILE_BULLET_RE.match(line):
             current.files.append((m.group(1) or m.group(2)).strip())
+            current.file_bullet_paths.append(current.files[-1])
         elif m := TEXT_BULLET_RE.match(line):
             current.files.append((m.group(1) or m.group(2)).strip())
         elif m := FOCUS_RE.match(line):
@@ -251,19 +286,51 @@ def completeness_signals(e: Entry) -> list[str]:
     return signals
 
 
+def has_saved_source(paths: list[str]) -> bool:
+    return any(p.endswith(SOURCE_SUFFIXES) and "://" not in p for p in paths)
+
+
+def is_text_only(e: Entry) -> bool:
+    return has_saved_source(e.files) and not has_saved_source(e.file_bullet_paths)
+
+
 def template_metadata_signals(e: Entry) -> list[str]:
     """Metadata the add-paper template requires; checked only under --strict,
     since legacy entries predate it."""
     signals: list[str] = []
     if not e.title:
         signals.append("No Title line")
-    if not e.files and not e.reference_only:
-        signals.append("No File, Text extraction, or reference-only marker")
+    if not has_saved_source(e.files):
+        signals.append(
+            "No saved source — print the source to PDF (or save its text) and add a "
+            "'- **File:**' or '- **Text extraction:**' bullet; a reference-only marker does not replace it"
+        )
+    for path in e.file_bullet_paths:
+        if path.startswith("papers/text/"):
+            signals.append(f"'{path}' is a text file — it belongs in '- **Text extraction:**', not File")
     for label in REQUIRED_META:
         if label not in e.required_meta:
             signals.append(f"No {label} field (needs '- **{label}:** …' with a value)")
     for label in e.plain_labels:
         signals.append(f"Plain metadata bullet '- {label}:' — bold the label: '- **{label}:**'")
+    if e.summarized_count > 1:
+        signals.append(
+            f"{e.summarized_count} Summarized bullets — re-summarizing replaces the bullet; keep only the latest"
+        )
+    for line in e.meta_lines:
+        if m := LABEL_VARIANT_RE.match(line):
+            signals.append(f"Label '{m.group(1)}:' should be '- **{LABEL_VARIANTS[m.group(1).lower()]}:**'")
+        if FILE_STATUS_RE.match(line):
+            signals.append(
+                "'File status:' is not part of the contract — the entry needs a "
+                "'- **File:**' or '- **Text extraction:**' bullet"
+            )
+        if SHARED_BULLET_RE.match(line):
+            signals.append(
+                "File and Text share a bullet — give the text its own '- **Text extraction:**' bullet"
+            )
+        if m := SHORT_TEXT_PATH_RE.match(line):
+            signals.append(f"Text path '{m.group(1)}' should be 'papers/{m.group(1)}'")
     return signals
 
 
@@ -374,6 +441,12 @@ def report_one(
     failed = bool(signals or dangling or verdict(n) == "FAIL")
     if strict:
         print(f"Strict: {'FAIL' if failed else 'pass'}", file=out)
+        if is_text_only(e):
+            print(
+                "WARNING: text-only entry: no original file saved; "
+                "print the source to PDF if one can be had",
+                file=err,
+            )
     rc = 1 if strict and failed else 0
 
     index_path = root / "PAPER_INDEX.md"

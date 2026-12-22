@@ -2,7 +2,7 @@
   "nori_version": "1.0.30",
   "skills": {
     "add-paper": {
-      "SKILL.md": "496a9ed6ea4f50a6a93e7d955c64f0dbbd45ab0246c3b1adf67b7bd19b64559e"
+      "SKILL.md": "0ab65080eb8c04135c1c3a1d108d6bc5708c73e785a75426f9863e7228ca0f7a"
     },
     "add-to-reading-list": {
       "SKILL.md": "8b84f8be31f71d1f4938e8a2fcd87e2832a9c248de514eac4c3f177af7042f35"
@@ -17,8 +17,8 @@
       "SKILL.md": "6fc284f830bc66e024e5074e2499314f77d5d9a5c5b4bd3187fa588cae322f6d"
     },
     "condense-summary": {
-      "SKILL.md": "93d259a00348e2fec4d7ed4ddbb7c8c0308f9b3bf309ff175108cabdac935896",
-      "condense_check.py": "553bb0bd9f2aaec273aea424de5f8089fef36ec5574ed64d73356854cc3c79d6"
+      "SKILL.md": "735426cdfac0155383b13b705ff76ae00bcd1096665fa3871e178365e891d917",
+      "condense_check.py": "5754e98d6a05d9883effe3eaad62273c461870a3b5de5c4b58149f17b0972faa"
     },
     "creating-debug-tests-and-iterating": {
       "SKILL.md": "727d96ffd3ef5011143484e37873bb16b0467834c5fcf009251a2097b5e413a6"
@@ -92,5 +92,5 @@
       "SKILL.md": "6287e7acee9d184f466b40232829b98d2abdde75e79b42e83e2f8d4d111034c5"
     }
   },
-  "source_sha": "bcec471764b548b91358633b9b6264e35e5d70b0"
+  "source_sha": "47b013e7d402b40dac4fc0dec06d79223dc54291"
 }

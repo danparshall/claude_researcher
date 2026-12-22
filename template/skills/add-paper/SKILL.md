@@ -37,7 +37,7 @@ URL: `curl -fL -o papers/<filename>.pdf "<url>"` (`-f` makes a 403/404 fail inst
 
 **Filename.** If the user's personal info (`personal_info.md`, or the user section of CLAUDE.md on Claude Code) sets **`Paper naming format`** under Operating preferences, use it. Otherwise the default: `AuthorLast_Year__short_description.pdf` — double underscore, snake_case description (`Acemoglu_2024__simple_macroeconomics_AI.pdf`). If the user has no format set, ask once and offer to save their answer there.
 
-**Not a PDF** (blog post, X thread): print it to PDF where you can and treat it as a paper. Otherwise save the text as `papers/text/<filename>.md` and use a `- **Text extraction:**` bullet in place of `File:` in Step 4; the tool classifies the entry as text-only.
+**Not a PDF** (blog post, X thread, web page): print it to PDF and treat it as a paper. Only if no PDF can be had, save the text as `papers/text/<filename>.md` and use a `- **Text extraction:**` bullet in place of `File:` in Step 4; the tool classifies the entry as text-only, and the gate passes it with a warning. Every new entry needs one or the other: reference-only entries (no saved source) are not accepted.
 
 ## Step 3: Extract text
 
@@ -87,7 +87,8 @@ Copy this template — not a neighbouring entry. Neighbours may predate the cont
 - `Source` is the URL the file was obtained from — always try to record one, so a reader can cite and re-fetch it. When the user supplies the file (download, email, local path), search for where it is published and fill in that URL; if you can, download it and confirm it is the same file (`shasum`), and say so in the bullet. Write "URL not found" only after searching — never just "supplied by <user>".
 - `Related` names only slugs that exist in this file; omit the bullet if there are none.
 - Write the One-liner last, from the entry, per the `condense-summary` skill. Empirical papers need at least one number in Key findings. A source with no results of its own (position paper, essay, FAQ) uses `**Key claims:**` instead, which needs no number — don't invent one.
-- `Summarized:` is the model that wrote the summary (a subagent's own model when it writes) and the date. Re-summarizing replaces it.
+- `Summarized:` is the model that wrote the summary (a subagent's own model when it writes) and the date. Re-summarizing replaces it: an entry never has two `Summarized:` bullets.
+- Extra metadata bullets such as `- **Pages:**`, `- **Published in:**` and `- **Note:**` are allowed. They don't replace a template bullet: the date still goes in `Date`.
 - Institutional reports (no abstract, no research question, synthesis rather than new estimates): if your profile has `paper-processing-institutional`, follow its fuller (a)–(d) body and extraction rules — but under the template's labels. Put the (a)–(d) content inside `**Summary:**`, `**Key findings:**` and `**Relevance:**`; never use `**(a) …**` as a label.
 
 ## Step 5: Gate the entry
@@ -96,7 +97,7 @@ Copy this template — not a neighbouring entry. Neighbours may predate the cont
 python3 {{skills_dir}}/condense-summary/condense_check.py . <slug> --strict
 ```
 
-It must exit 0. It exits 1 on a missing Title, Authors, Date, Source, Focus or One-liner; no File, Text extraction or reference-only marker; a metadata bullet without the bold; a Summary under 50 words; no Key findings / Key claims paragraph, or any `Key …:` paragraph other than Key claims / arguments / limitations with no number; no Relevance; a One-liner over 60 words; or a `Related` slug that names no entry. The key must be the exact slug. Each is a defect in the entry: fix it and re-run. It is not a warning to report and move past. The gate reads entries directly, so it works in repos without markers too.
+It must exit 0. It exits 1 on a missing Title, Authors, Date, Source, Summarized, Focus or One-liner; no saved source (a File or Text extraction bullet naming a `.pdf`, `.txt` or `.md`; a reference-only marker does not count); a `File:` or `Files:` path under `papers/text/`, which belongs in `Text extraction:`; a `File status:` bullet; a metadata bullet without the bold; a second `Summarized:` bullet; a label variant (`Author:`, `Text:`); File and Text sharing one bullet; a text path written `text/…` instead of `papers/text/…`; a Summary under 50 words; no Key findings / Key claims paragraph, or any `Key …:` paragraph other than Key claims / arguments / limitations with no number; no Relevance; a One-liner over 60 words; or a `Related` slug that names no entry. The key must be the exact slug. Each is a defect in the entry: fix it and re-run. It is not a warning to report and move past. The one warning, on stderr with exit 0, is for a text-only entry: print the source to PDF if one can be had. The gate reads entries directly, so it works in repos without markers too.
 
 ## Step 6: Generate and check (repos with markers)
 
