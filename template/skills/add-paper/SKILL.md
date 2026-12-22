@@ -96,7 +96,7 @@ Copy this template — not a neighbouring entry. Neighbours may predate the cont
 python3 {{skills_dir}}/condense-summary/condense_check.py . <slug> --strict
 ```
 
-It must exit 0. It exits 1 on a missing Title, Focus or One-liner; no File, Text extraction or reference-only marker; a metadata bullet without the bold; a Summary under 50 words; no Key findings / Key claims paragraph, or any `Key …:` paragraph other than Key claims / arguments / limitations with no number; no Relevance; a One-liner over 60 words; or a `Related` slug that names no entry. The key must be the exact slug. Each is a defect in the entry: fix it and re-run. It is not a warning to report and move past. The gate reads entries directly, so it works in repos without markers too.
+It must exit 0. It exits 1 on a missing Title, Authors, Date, Source, Focus or One-liner; no File, Text extraction or reference-only marker; a metadata bullet without the bold; a Summary under 50 words; no Key findings / Key claims paragraph, or any `Key …:` paragraph other than Key claims / arguments / limitations with no number; no Relevance; a One-liner over 60 words; or a `Related` slug that names no entry. The key must be the exact slug. Each is a defect in the entry: fix it and re-run. It is not a warning to report and move past. The gate reads entries directly, so it works in repos without markers too.
 
 ## Step 6: Generate and check (repos with markers)
 

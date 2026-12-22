@@ -41,6 +41,9 @@ TEXT_BULLET_RE = re.compile(
 FOCUS_RE = re.compile(r"^- \*\*Focus:\*\*\s*(.+?)\s*$")
 ONE_LINER_RE = re.compile(r"^- \*\*One-liner:\*\*\s*(.+?)\s*$")
 INDEX_LABEL_RE = re.compile(r"^- \*\*Index label:\*\*\s*(.+?)\s*$")
+# Template bullets no tool reads the value of, but which every entry must fill in.
+REQUIRED_META = ("Authors", "Date", "Source")
+REQUIRED_META_RE = re.compile(r"^- \*\*(" + "|".join(REQUIRED_META) + r"):\*\*\s*\S")
 # A metadata bullet without the bold: the tools read the field as missing.
 PLAIN_META_RE = re.compile(
     r"^- (Title|Authors|Date|Files?|Source|Focus|One-liner|Related|Summarized|Index label|Text extraction):"
@@ -99,6 +102,7 @@ class Entry:
     key_paras: list[tuple[str, str]] = field(default_factory=list)
     has_key_findings: bool = False
     plain_labels: list[str] = field(default_factory=list)
+    required_meta: set[str] = field(default_factory=set)
     has_relevance: bool = False
     end_line: int = 0
 
@@ -210,6 +214,8 @@ def parse_entries(md_text: str) -> list[Entry]:
             current.one_liner = m.group(1)
         elif m := INDEX_LABEL_RE.match(line):
             current.index_label = m.group(1)
+        elif m := REQUIRED_META_RE.match(line):
+            current.required_meta.add(m.group(1))
         elif m := PLAIN_META_RE.match(line):
             current.plain_labels.append(m.group(1))
         elif m := RELATED_RE.match(line):
@@ -253,6 +259,9 @@ def template_metadata_signals(e: Entry) -> list[str]:
         signals.append("No Title line")
     if not e.files and not e.reference_only:
         signals.append("No File, Text extraction, or reference-only marker")
+    for label in REQUIRED_META:
+        if label not in e.required_meta:
+            signals.append(f"No {label} field (needs '- **{label}:** …' with a value)")
     for label in e.plain_labels:
         signals.append(f"Plain metadata bullet '- {label}:' — bold the label: '- **{label}:**'")
     return signals

@@ -53,10 +53,10 @@ Data skeleton (only if `data/` doesn't already exist with a different layout —
 
 ```bash
 mkdir -p data/raw data/interim data/processed data/reference
-touch data/raw/.gitkeep data/interim/.gitkeep data/processed/.gitkeep data/reference/.gitkeep
+touch data/reference/.gitkeep
 ```
 
-The four subdirs match the Cookiecutter Data Science convention (https://cookiecutter-data-science.drivendata.org/opinions/): raw is immutable inputs, interim is scratch between raw and processed, processed is canonical downstream-consumable output, reference is small lookup tables. The `.gitkeep` files keep each subdir in an empty state (Step 4's `.gitignore` ignores everything under raw/interim/processed except the markers).
+The four subdirs match the Cookiecutter Data Science convention (https://cookiecutter-data-science.drivendata.org/opinions/): raw is immutable inputs, interim is scratch between raw and processed, processed is canonical downstream-consumable output, reference is small lookup tables. Only `reference/` gets a `.gitkeep`, because only `reference/` is committed. Don't add one to raw, interim or processed: those may later be replaced by symlinks to storage outside the repo, and git would then show a tracked marker as deleted. A fresh clone therefore lacks those three directories; create them when needed.
 
 ## Step 3: Seed data/README.md
 
@@ -64,9 +64,16 @@ If `data/README.md` doesn't exist, seed it from `templates/data_readme.md.tmpl` 
 
 ## Step 4: Seed .gitignore
 
-If `.gitignore` doesn't exist, seed it from `templates/gitignore.tmpl` (Python, Jupyter, OS, secrets, and the `data/raw/**` block aligned with Step 2).
+If `.gitignore` doesn't exist, seed it from `templates/gitignore.tmpl` (Python, Jupyter, OS, secrets, and the `/data/*` block aligned with Step 2).
 
-If `.gitignore` already exists, do **not** overwrite. Check whether the `data/raw/**` block is present; if missing, offer to append it (don't silently modify a hand-maintained file). If the user declines, note it in the report.
+If `.gitignore` already exists, do **not** overwrite. Read it and look for the `/data/*` block (`/data/*`, `!/data/reference/`, `!/data/README.md`). Offer the change that fits, and don't silently modify a hand-maintained file:
+
+- **No data lines:** offer to append the block.
+- **`data/raw/`, `data/raw/**` or similar:** these don't match `data/raw` once it is a symlink. Offer to replace them with the block, and to run `git rm --cached` on any tracked `.gitkeep` in raw, interim or processed.
+- **`data/` or `/data`:** this ignores the whole directory, so the `!` lines can't bring `reference/` back. Ask whether that is intended before replacing it.
+- **`/data/raw`, `/data/interim`, `/data/processed`** (no trailing slash): these work with symlinks; leave them.
+
+If the user declines, note it in the report.
 
 ## Step 5: Seed STATUS.md and HISTORY.md
 
@@ -96,7 +103,7 @@ Research workflow initialized:
   - docs/active/           (active research lines)
   - docs/historical/       (archived research lines)
   - data/                  (raw/, interim/, processed/, reference/ + README.md)
-  - .gitignore             (Python + data/raw|interim|processed gitignored)
+  - .gitignore             (Python + everything in data/ except reference/ and README.md)
   - STATUS.md              (Project parameters + Active/Archived Research Lines tables)
   - HISTORY.md             (archived rows beyond the newest 10)
   [- docs/active/<branch>/ (with RESEARCH_LOG.md, convos/, plans/, results/)]

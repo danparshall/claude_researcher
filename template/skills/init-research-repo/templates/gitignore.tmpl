@@ -13,18 +13,16 @@ __pycache__/
 Thumbs.db
 
 # Environment / secrets
-.env
-.env.local
+.env*
+!.env.example
 *.key
 *.pem
 
-# Data — raw/interim/processed are large or regenerable; reference is committed
-data/raw/**
-data/interim/**
-data/processed/**
-!data/raw/.gitkeep
-!data/interim/.gitkeep
-!data/processed/.gitkeep
+# Data — only reference/ and README.md are committed.
+# `/data/*` also matches data/raw etc. when they are symlinks; `data/raw/` and `data/raw/**` do not.
+/data/*
+!/data/reference/
+!/data/README.md
 
 # Local project instructions (per-user copy — the Project Instructions block lives in claude.ai, not the repo)
 _PROJECT_INSTRUCTIONS.md

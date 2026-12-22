@@ -2,7 +2,7 @@
   "nori_version": "1.0.30",
   "skills": {
     "add-paper": {
-      "SKILL.md": "1fcdc866d8e352a31b5f06f1e52271b6ba7d6dc9ea66f7566d81ef8eb35b7af3"
+      "SKILL.md": "496a9ed6ea4f50a6a93e7d955c64f0dbbd45ab0246c3b1adf67b7bd19b64559e"
     },
     "add-to-reading-list": {
       "SKILL.md": "8b84f8be31f71d1f4938e8a2fcd87e2832a9c248de514eac4c3f177af7042f35"
@@ -17,8 +17,8 @@
       "SKILL.md": "6fc284f830bc66e024e5074e2499314f77d5d9a5c5b4bd3187fa588cae322f6d"
     },
     "condense-summary": {
-      "SKILL.md": "32bd13716995b954d32267760cb4eaff45b72723e0b3b3352a056234fcd208fe",
-      "condense_check.py": "3179c6adeee919ed76ce3d31cf9b1d3d630754169dd905265e81e129e4e41957"
+      "SKILL.md": "93d259a00348e2fec4d7ed4ddbb7c8c0308f9b3bf309ff175108cabdac935896",
+      "condense_check.py": "553bb0bd9f2aaec273aea424de5f8089fef36ec5574ed64d73356854cc3c79d6"
     },
     "creating-debug-tests-and-iterating": {
       "SKILL.md": "727d96ffd3ef5011143484e37873bb16b0467834c5fcf009251a2097b5e413a6"
@@ -40,9 +40,9 @@
       "templates/paper_index.toml.tmpl": "0fec90a4b01e4bfc2ad37e002f9931517151ff964494df3db3e0a8e8da323be8"
     },
     "init-research-repo": {
-      "SKILL.md": "35290283c6cdd35edadc1ecb665f181a88cc47f33146f218020a5fe81712db53",
+      "SKILL.md": "22d53d7739730028248ed64e8783e0a505ad883cebd5e6a8fa23da93c6b94201",
       "templates/data_readme.md.tmpl": "6fb94357da4838968074e27c3e0d45bb19c696a93fbee8b24ac9a803bef28fb8",
-      "templates/gitignore.tmpl": "e28c9de552eff9e0f0a90ad310c3b28b090de9a2b6a717adf02f20a145138596",
+      "templates/gitignore.tmpl": "6d01944cba9969a8d03eb1777d22d0e16c28ce998a1bd6d17da16700695eb952",
       "templates/history_seed.md.tmpl": "c0ee517d213d0469c4470b750d3eab27f03e28c12b3c07d2306e3423d2cf135f",
       "templates/research_log_seed.md.tmpl": "3fab18546b99504bab708b07d6276bd5e02065a8cc68ddab8d141dea016c8c20",
       "templates/status_seed.md.tmpl": "0cd5e73f09f55b605aaba77a81faca19713b343d449b143f43f9c04647ad9df1"
@@ -80,7 +80,7 @@
       "SKILL.md": "5379063121f55fcb01b0717277bc3a013537185fec56cf6831b1f3f25aa978ce"
     },
     "test-driven-development": {
-      "SKILL.md": "9ab3ded022aa6e42265a3a2ac0bd2ddebeac6816e9336e94e963a9b5c7e16f86"
+      "SKILL.md": "a8504300ae140caebb5e02dd6a77ad4b62e89b6893df86f3fe8bcba0ddc4f999"
     },
     "testing-anti-patterns": {
       "SKILL.md": "eb6477113c0ec6f55d5e9b5e032f8e28db8a55388002a2133ee0d7f38683f3a1"
@@ -92,5 +92,5 @@
       "SKILL.md": "6287e7acee9d184f466b40232829b98d2abdde75e79b42e83e2f8d4d111034c5"
     }
   },
-  "source_sha": "e87429c5733eabb1f2ee9a26241ba355b381014e"
+  "source_sha": "bcec471764b548b91358633b9b6264e35e5d70b0"
 }

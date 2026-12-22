@@ -3,6 +3,9 @@ name: test-driven-development
 description: Use when implementing any feature or bugfix, before writing implementation code - write the test first, watch it fail, write minimal code to pass; ensures tests actually verify behavior by requiring failure first
 ---
 
+`{{skills_dir}}` is `~/.claude/skills` on Claude Code and `/home/claude/.claude_researcher_template/template/skills` in the claude.ai sandbox.
+Sandbox-specific notes (REST for Issues/Pulls, the post-commit push hook) are in RESEARCHER.md.
+
 <required>
 *CRITICAL* Add the following steps to your task tracker: TaskCreate (claude), update_plan (codex), etc.
 
@@ -14,6 +17,7 @@ description: Use when implementing any feature or bugfix, before writing impleme
 - Ensure each test does not test data structure format or types. If it does, remove the test and try again.
 - Ensure each test does not test for removed behavior. For example, if some behavior has been deprecated, do not write a test that simply confirms the behavior no longer works.
 - Evaluate if the test treats the interior of the test boundary as a blackbox. You should not know anything about interior variables, function calls, or control flow.
+- Ensure each test uses the smallest input that shows the behavior. If it does not, shrink the input.
 
 3. Verify the test fails due to the behavior of the application, and NOT due to the test.
 <system-reminder>If you have more than one test that you need to write, you should write all of them before moving to the GREEN phase.</system-reminder>
@@ -29,7 +33,6 @@ description: Use when implementing any feature or bugfix, before writing impleme
 Write one minimal test showing what should happen.
 
 <good-example>
-
 ```typescript
 test('retries failed operations 3 times', async () => {
   let attempts = 0;
@@ -45,14 +48,10 @@ test('retries failed operations 3 times', async () => {
   expect(attempts).toBe(3);
 });
 ```
-
-Clear name, tests real behavior, one thing. Note that the tested operation is
-imported -- this is a STRONG sign that this is testing something real.
-
+Clear name, tests real behavior, one thing. Note that the tested operation is imported -- this is a STRONG sign that this is testing something real.
 </good-example>
 
 <bad-example>
-
 ```typescript
 test('retry works', async () => {
   const mock = jest
@@ -64,8 +63,17 @@ test('retry works', async () => {
   expect(mock).toHaveBeenCalledTimes(3);
 });
 ```
-
 Vague name, tests mock not code
+</bad-example>
+
+Use the smallest input that shows the behavior: one element instead of a realistic 50-row fixture, the shortest string that triggers the bug. A small input keeps the test fast and the failure message readable, makes it obvious which property of the input matters, and keeps the test from passing or failing for unrelated reasons. Real data and full builds go in a separate check of the finished deliverable, not in unit tests.
+
+<good-example>
+`expect(() => renderReport([{ title: '' }])).toThrow('title is required')` -- one row, and the empty title is the only thing that can cause the error.
+</good-example>
+
+<bad-example>
+`expect(() => renderReport(loadFixture('full_report.json'))).toThrow('title is required')` -- 50 rows to load and render, and nothing shows which one is wrong.
 </bad-example>
 
 ## Verify RED - Watch It Fail
